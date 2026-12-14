@@ -6,6 +6,8 @@ A browser extension that claims free games from the Epic Games Store, Steam, GOG
 
 [Chrome Web Store](https://chromewebstore.google.com/detail/free-game-claimer-for-ste/mndghaafpgiinfecbbbcppppiblmjepk?utm_source=epic-free-games-claim-readme) · [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/free-game-claime-steam-epic/?utm_source=epic-free-games-claim-readme)
 
+On a phone? On Android it runs in Firefox for Android: install it from the same Firefox Add-ons page (version 4.2.0 and later). There's no version for Chrome on Android or for iPhone.
+
 ## Features
 
 - Checks on browser start, every 1, 6 or 12 hours, or once a day at a set hour. Claim now runs a check immediately.
@@ -15,9 +17,10 @@ A browser extension that claims free games from the Epic Games Store, Steam, GOG
 - IndieGala: freebies and the daily Wheel of Fortune. Steam keys won on the wheel are activated automatically.
 - Prime Gaming: claims offers and redeems the codes on Amazon Games, Epic Games, GOG, Microsoft Store or Legacy Games. Requires Amazon Prime.
 - Lists current and upcoming free games, filterable by store.
+- List-only mode: checks the stores and lists their free games without claiming any; claim the ones you want from their cards.
 - Keeps codes that could not be redeemed automatically in the popup, ready to copy.
 - Shows sign-in status for each store and explains store errors. Problems can be reported to GitHub from the popup.
-- Available in 8 languages.
+- Available in 11 languages.
 
 <p>
   <img src="docs/readme/screenshot-2-settings.png" width="49%" alt="Settings: stores and schedule">
@@ -34,6 +37,27 @@ A browser extension that claims free games from the Epic Games Store, Steam, GOG
 2. Open the popup and choose your stores and schedule. Steam and Epic Games are on by default. GOG, IndieGala and Prime Gaming ask for access to their site when you turn them on.
 
 The first claim runs 30 minutes after installation.
+
+It claims while the browser is running. On Android, Firefox is stopped in the background, so the check runs when you open Firefox again. To claim while your computer is off, the browser has to run on a machine that stays on, in a normal window (Epic blocks headless browsers). [vogler/free-games-claimer](https://github.com/vogler/free-games-claimer) is a command-line tool made for servers.
+
+## What it can and can't access
+
+It claims with the store accounts you're already signed in to, by clicking the same buttons you would.
+
+| Permission | Why |
+|---|---|
+| Steam and Epic Games | To find and claim their free games |
+| Other stores (GOG, IndieGala, Prime Gaming and more) | Only asked for when you turn one on |
+| Tabs | To open a store page in the background and close it after the claim |
+| Scripting | To click the claim button on that page |
+| Alarms | To check on your schedule |
+| Storage | To keep your settings and claimed games |
+| Request headers | To make its own requests to Amazon Luna work |
+
+- It never sees your passwords.
+- It can't read other websites.
+- It doesn't read your browsing history. Chrome and Edge show that warning for the tabs permission.
+- Your sign-ins, settings and claimed games stay in your browser. There's no server and no analytics.
 
 ## Privacy
 
@@ -53,37 +77,8 @@ I maintain Free Game Claimer in my spare time. Sponsorships and donations help k
 
 ### Sponsors
 
-<!-- Cards follow the GitHub Sponsors tiers. Never list a private sponsorship.
-     $25 a month (Sponsor, at most two): the first row, added only while someone sponsors at that tier. Their logo
-       (or avatar), one line and one direct link, read against the rules on the tier before adding:
-       <table>
-         <tr>
-           <td align="center" valign="top" width="240">
-             <sub>Sponsor</sub><br>
-             <a href="https://example.com"><img src="LOGO" height="64" alt="NAME"><br><b>NAME</b></a>
-             <br><sub>Their line</sub>
-           </td>
-         </tr>
-       </table>
-       Remove the row when the sponsorship ends. The same line goes at the end of each release's notes and its Ko-fi
-       post: "Sponsored by NAME: their line."
-     $15 a month (Champion): a row of its own above the $5 row, added only while someone sponsors at that tier:
-       <table>
-         <tr>
-           <td align="center" valign="top" width="200">
-             <a href="https://github.com/LOGIN"><img src="https://avatars.githubusercontent.com/u/ID?v=4&s=240" width="120" height="120" alt="LOGIN"><br><b>LOGIN</b></a>
-           </td>
-         </tr>
-       </table>
-       Picture 120px (s=240), name in <b>, cell width 200, optional message and link. Their name also goes in the
-       thank-you line at the end of each release's notes: "Thanks to NAME for sponsoring."
-     $5 a month: picture 64px (s=128), name in <sub>, cell width 96. Name and picture only.
-     Past sponsors, $50 or more once (GitHub Sponsors or PayPal): picture 96px (s=192), name in <b>, cell width 180,
-       optional message and link. A PayPal donor without a GitHub name gets a card without a picture.
-     Messages and links come through svitspindler.com/contact or a PayPal note. One short line in the sponsor's words,
-       read before adding. Put it after the name's </a>:
-       <br><sub>Their message</sub><br><sub><a href="https://example.com">example.com</a></sub>
-     Every <td> gets valign="top" so the cards in a row line up. -->
+<!-- sponsors:start: written daily from GitHub Sponsors and the marketing workspace's sponsor-extras.json.
+     Edits between the markers are overwritten. -->
 
 Thank you to everyone who sponsors these extensions. [Become a sponsor](https://github.com/sponsors/spin311?metadata_source=epic-free-games-claim-readme).
 
@@ -91,6 +86,12 @@ Thank you to everyone who sponsors these extensions. [Become a sponsor](https://
   <tr>
     <td align="center" valign="top" width="96">
       <a href="https://github.com/ThudMackie"><img src="https://avatars.githubusercontent.com/u/354200217?v=4&s=128" width="64" height="64" alt="ThudMackie"><br><sub>ThudMackie</sub></a>
+    </td>
+    <td align="center" valign="top" width="96">
+      <a href="https://github.com/Mryhc"><img src="https://avatars.githubusercontent.com/u/68847845?v=4&s=128" width="64" height="64" alt="Mryhc"><br><sub>Mryhc</sub></a>
+    </td>
+    <td align="center" valign="top" width="96">
+      <a href="https://github.com/jpguz"><img src="https://avatars.githubusercontent.com/u/523759?v=4&s=128" width="64" height="64" alt="jpguz"><br><sub>jpguz</sub></a>
     </td>
   </tr>
 </table>
@@ -102,8 +103,13 @@ Thank you to everyone who sponsors these extensions. [Become a sponsor](https://
     <td align="center" valign="top" width="180">
       <a href="https://github.com/Borsckor"><img src="https://avatars.githubusercontent.com/u/131564239?v=4&s=192" width="96" height="96" alt="Borsckor"><br><b>Borsckor</b></a>
     </td>
+    <td align="center" valign="top" width="180">
+      <a href="https://github.com/taka0405"><img src="https://avatars.githubusercontent.com/u/54236769?v=4&s=192" width="96" height="96" alt="taka0405"><br><b>taka0405</b></a>
+    </td>
   </tr>
 </table>
+
+<!-- sponsors:end -->
 
 #### What sponsors get
 
@@ -136,7 +142,7 @@ To load a build, open `chrome://extensions`, enable Developer mode and choose Lo
 
 ## Contributing
 
-Issues and pull requests are welcome. For a broken store, use Report a problem in the popup; it includes the details needed to fix it. Run `npm run compile` and `npm test` before opening a pull request.
+Issues and pull requests are welcome. For a broken store, use Report a problem in the popup; it includes the details needed to fix it. If a comment on your issue tells you to run a command or download a fix, don't: Free Game Claimer never needs you to run anything in PowerShell, Terminal or the Run box, so that comment is a scam. Run `npm run compile` and `npm test` before opening a pull request. To add or update a translation, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
