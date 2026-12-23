@@ -25,12 +25,12 @@ function contentScriptMatches(manifest: Manifest): string[] {
   return scripts.flatMap((script) => strings((script as { matches?: unknown }).matches));
 }
 
-function gecko(manifest: Manifest, key: 'gecko' | 'gecko_android'): GeckoSettings {
+export function gecko(manifest: Manifest, key: 'gecko' | 'gecko_android'): GeckoSettings {
   const settings = manifest.browser_specific_settings as Record<string, GeckoSettings> | undefined;
   return settings?.[key] ?? {};
 }
 
-function isHigherVersion(built: string | undefined, published: string | undefined): boolean {
+export function isHigherVersion(built: string | undefined, published: string | undefined): boolean {
   if (!built || !published) return Boolean(built) && !published;
   const a = built.split('.').map(Number);
   const b = published.split('.').map(Number);

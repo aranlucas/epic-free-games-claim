@@ -1,4 +1,4 @@
-// The update current users get: the store's version with a long-time user's data, then this build over it.
+// The upgrade path: the previous public version with a long-time user's data, then this build over it.
 // Firefox only: it runs a real update (onInstalled "update") when a temporary add-on is installed again,
 // and Chrome's automation can't. The update code is the same for both.
 import { describe, expect, it } from 'vitest';
@@ -13,7 +13,7 @@ import {
   settledStorage,
   startFirefox,
 } from './browsers';
-import { firefoxStorePackage } from './storePackages';
+import { firefoxUpgradePackage } from './storePackages';
 import { longTimeUserState } from './userState';
 
 // Keys an update or the popup's opening may rewrite, and why. Any other stored key must come through the
@@ -28,8 +28,9 @@ const UPDATE_LOG_TIMEOUT_MS = 20_000;
 
 describe('updating from the store version', () => {
   it("keeps everything a long-time user stored, and the popup shows it", async () => {
-    const store = await firefoxStorePackage();
-    const builtVersion = String(builtManifest(FIREFOX_BUILD).version);
+    const build = builtManifest(FIREFOX_BUILD);
+    const store = await firefoxUpgradePackage(build);
+    const builtVersion = String(build.version);
     const driver = await startFirefox();
     try {
       await driver.installAddon(store.file, true);
