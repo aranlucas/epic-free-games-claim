@@ -1,10 +1,11 @@
 // The packages the stores serve today, which is what current users run: the baseline a new build is checked
 // against. Both downloads are public and need no account.
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Manifest } from './manifestGuard';
+import { gecko, isHigherVersion, type Manifest } from './manifestGuard';
 
 const CHROME_WEB_STORE_ID = 'mndghaafpgiinfecbbbcppppiblmjepk';
 const AMO_SLUG = 'free-game-claime-steam-epic';
@@ -19,8 +20,8 @@ export interface StorePackage {
   dir: string;
 }
 
-async function download(url: string, what: string): Promise<Buffer> {
-  const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(60_000) });
+async function download(url: string, what: string, redirect: RequestRedirect = 'follow'): Promise<Buffer> {
+  const response = await fetch(url, { redirect, signal: AbortSignal.timeout(60_000) });
   if (!response.ok) throw new Error(`${what} answered ${response.status} for ${url}`);
   return Buffer.from(await response.arrayBuffer());
 }
@@ -53,4 +54,51 @@ export async function firefoxStorePackage(): Promise<StorePackage> {
     .current_version?.file?.url;
   if (!url) throw new Error('Firefox Add-ons named no file for the current version');
   return unpack(await download(url, 'Firefox Add-ons'), 'firefox-store');
+}
+
+interface AmoVersion {
+  version: string;
+  channel: string;
+  file: { status: string; url: string; hash: string };
+}
+
+// Firefox treats a newer store package as a downgrade. Even for a same-version
+// build, exercise a real upgrade from the highest strictly older public release.
+export function predecessor(versions: AmoVersion[], target: string): AmoVersion {
+  if (!/^\d+(\.\d+){0,3}$/.test(target)) throw new Error(`Unsupported build version: ${target}`);
+  let best: AmoVersion | undefined;
+  for (const entry of versions) {
+    if (entry.channel !== 'listed' || entry.file.status !== 'public') continue;
+    if (!/^\d+(\.\d+){0,3}$/.test(entry.version)) continue;
+    if (isHigherVersion(target, entry.version) && (!best || isHigherVersion(entry.version, best.version))) best = entry;
+  }
+  if (!best) throw new Error(`No public Firefox release older than ${target}`);
+  return best;
+}
+
+export async function firefoxUpgradePackage(build: Manifest): Promise<StorePackage> {
+  const versions: AmoVersion[] = [];
+  for (let page = 1; ; page++) {
+    const url = `https://addons.mozilla.org/api/v5/addons/addon/${AMO_SLUG}/versions/?page_size=50&page=${page}`;
+    const data = await download(url, 'Firefox Add-ons', 'error');
+    const { results, page_count } = JSON.parse(data.toString()) as { results: AmoVersion[]; page_count: number };
+    if (!Number.isInteger(page_count) || page_count < page) throw new Error('Invalid Firefox version page count');
+    versions.push(...results);
+    if (page >= page_count) break;
+  }
+  const { version, file } = predecessor(versions, String(build.version));
+  const url = new URL(file.url);
+  if (url.origin !== 'https://addons.mozilla.org' || !url.pathname.startsWith('/firefox/downloads/file/')) {
+    throw new Error(`Unexpected Firefox download URL: ${url}`);
+  }
+  const xpi = await download(url.href, 'Firefox Add-ons', 'error');
+  if (`sha256:${createHash('sha256').update(xpi).digest('hex')}` !== file.hash) {
+    throw new Error(`Firefox package checksum mismatch for ${version}`);
+  }
+  const store = unpack(xpi, 'firefox-store');
+  const id = gecko(build, 'gecko').id;
+  if (!id || gecko(store.manifest, 'gecko').id !== id || store.version !== version) {
+    throw new Error(`Expected Firefox package ${id} version ${version}`);
+  }
+  return store;
 }

@@ -32,8 +32,9 @@ an update from breaking what already works for them.
     `release/manifestGuard.ts`, with its reason.
   - Popup: a fresh install opens the popup and both tabs, and fails on any error in the popup or the
     background, or on content wider than the popup.
-  - Update: Firefox installs the store's version, stores a long-time user's data (`release/userState.ts`)
-    and updates to the build. It fails when a stored key changed or went missing (other than those
+  - Update: Firefox installs the newest public Firefox Add-ons version older than the build,
+    loads synthetic data for a long-time user (`release/userState.ts`) and updates to the build.
+    It fails when a stored key changed or went missing (other than those
     `MAY_CHANGE_ON_UPDATE` names, each with its reason), or when the popup doesn't show the stored games.
     Chrome can't run an update under automation; the update code is the same.
 
