@@ -52,8 +52,8 @@ It builds the extension, captures the popup in each view and renders the images
 (`tools/make-images.mjs` runs the steps below). Once per machine:
 
 - `npx playwright install chromium` (Playwright comes from `wxt-dev-wxt/node_modules`);
-- `pip install pillow selenium` (Selenium Manager fetches geckodriver), and Firefox in
-  /Applications, for the Firefox captures.
+- Firefox in /Applications, for the Firefox captures (selenium-webdriver, from
+  `wxt-dev-wxt/node_modules`, has Selenium Manager fetch geckodriver).
 
 The committed images were made with Chrome for Testing 156; a newer or older Chromium
 can shift anti-aliasing slightly. Look at every image before uploading.
@@ -63,7 +63,7 @@ The steps, if you need one on its own (from `wxt-dev-wxt/`, after `npm run build
 
 ```bash
 node ../store-assets/tools/capture.mjs                       # Chrome captures -> raw-ui/chrome/
-MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 python3 ../store-assets/tools/capture_firefox.py   # -> raw-ui/firefox/
+MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 node ../store-assets/tools/capture_firefox.mjs   # -> raw-ui/firefox/
 node ../store-assets/tools/render.mjs                        # -> chrome/ and firefox/
 node ../store-assets/tools/capture.mjs --locale pt_BR        # -> raw-ui/chrome/pt_BR/
 node ../store-assets/tools/render.mjs --locale pt_BR         # -> chrome/pt_BR/ (--locale all: every language)
@@ -80,13 +80,13 @@ node ../store-assets/tools/render.mjs --locale pt_BR         # -> chrome/pt_BR/ 
   elements a screenshot can focus on), shared by both captures. A view whose part is
   below the popup's 600 px sets `scrollTo`, and the capture scrolls that element to the
   bottom of the popup, as the Prime view does for Prime Gaming's section.
-- `tools/capture.mjs` (Chrome) and `tools/capture_firefox.py` (Firefox) load a copy of
+- `tools/capture.mjs` (Chrome) and `tools/capture_firefox.mjs` (Firefox) load a copy of
   the build with no background (nothing is checked or claimed) and the optional hosts
   granted, seed storage for each view, and save the popup at 2x plus the positions of
   those elements (`raw-ui/<browser>/rects.js`).
 - `tools/render.mjs` renders each `source/*.html` at its exact size, with Chrome's
   captures and then Firefox's (`?browser=firefox`), and saves it through
-  `tools/finalize.py` (Pillow), which drops the alpha channel. A render fails if a
+  `tools/finalize.mjs` (sharp), which drops the alpha channel. A render fails if a
   caption leaves the image, is wider than its column, or runs into the window or popup.
 
 ## Localized screenshots

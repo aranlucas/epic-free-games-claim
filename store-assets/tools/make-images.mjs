@@ -55,7 +55,7 @@ function main() {
     if (withEnglish) {
         run("npm", ["run", "build:firefox"]);
         run("node", ["../store-assets/tools/capture.mjs"]);
-        run("python3", ["../store-assets/tools/capture_firefox.py"], { MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1" });
+        run("node", ["../store-assets/tools/capture_firefox.mjs"], { MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1" });
         run("node", ["../store-assets/tools/render.mjs"]);
         copyReadmeImages();
         fs.copyFileSync(EXTENSION_ICON, path.join(CHROME_DIR, "store-icon-128.png"));
