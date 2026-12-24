@@ -1383,6 +1383,99 @@ describe('checkPrimeGaming fallback (API lookup failed)', () => {
   });
 });
 
+describe('"Claim now" with a store down', () => {
+  const HOUR_MS = 60 * 60 * 1000;
+  const old = (platform: Platforms) => [{ title: `Old ${platform}`, platform, link: 'https://example.com/', img: '' }];
+  const LISTS: [string, Platforms][] = [
+    ['epicGames', Platforms.Epic],
+    ['futureGames', Platforms.Epic],
+    ['steamGames', Platforms.Steam],
+    ['gogGames', Platforms.GOG],
+    ['indieGalaGames', Platforms.IndieGala],
+    ['primeGamingGames', Platforms.PrimeGaming],
+  ];
+  const claimNow = { target: 'background', action: 'claim' };
+
+  // Every list filled, and every store down unless a test says otherwise.
+  async function downRunner() {
+    const runner = Object.create(background);
+    withAccess(runner, ['gog', 'indieGala', 'primeGaming']);
+    const down = async () => { throw new NetworkError('Failed to fetch'); };
+    runner.fetchStore = down;
+    vi.mocked(fetchGiveaway).mockImplementation(down);
+    vi.mocked(fetchFreebiesPage).mockImplementation(down);
+    runner.loadPrimeLookup = down;
+    runner.lunaSiteOrigin = async () => 'https://luna.amazon.com';
+    runner.missingLunaRegionalHost = async () => null;
+    runner.openTabAndSendActionToContent = async () => {};
+    for (const [key, platform] of LISTS) await setStorageItem(key, old(platform));
+    for (const key of ['gogCheck', 'indieGalaCheck', 'primeGamingCheck', 'listOnly']) await setStorageItem(key, true);
+    return runner;
+  }
+  const filledLists = async () => {
+    const stored = await Promise.all(LISTS.map(async ([key]) => ((await getStorageItem<unknown[]>(key)) ?? []).length > 0 ? [key] : []));
+    return stored.flat();
+  };
+  const epicHealth = () => getStorageItem<PlatformHealth>(HEALTH_KEYS[Platforms.Epic]);
+
+  beforeEach(() => {
+    fakeBrowser.reset();
+  });
+
+  afterEach(() => {
+    vi.mocked(fetchGiveaway).mockReset();
+    vi.mocked(fetchFreebiesPage).mockReset();
+  });
+
+  it('keeps every list of a store it could not reach', async () => {
+    const runner = await downRunner();
+
+    await runner.handleMessage(claimNow);
+
+    expect(await filledLists()).toEqual(LISTS.map(([key]) => key));
+  });
+
+  it('empties the lists of the stores that are off', async () => {
+    const runner = await downRunner();
+    withAccess(runner, []);
+    for (const key of ['gogCheck', 'indieGalaCheck', 'primeGamingCheck']) await setStorageItem(key, false);
+
+    await runner.handleMessage(claimNow);
+
+    expect(await filledLists()).toEqual(['epicGames', 'futureGames', 'steamGames']);
+  });
+
+  it('empties the lists of stores that answered with nothing', async () => {
+    const runner = await downRunner();
+    vi.mocked(fetchGiveaway).mockImplementation((async () => ({ game: null, isClaimed: false, unauthorized: false })) as never);
+    vi.mocked(fetchFreebiesPage).mockImplementation((async () => ({ freebies: [], loginState: true })) as never);
+    runner.loadPrimeLookup = async () => ({ status: 'no-prime' });
+
+    await runner.handleMessage(claimNow);
+
+    expect(await filledLists()).toEqual(['epicGames', 'futureGames', 'steamGames']);
+  });
+
+  it('shows the problem at once, though the store worked an hour ago', async () => {
+    await recordHealthOk(Platforms.Epic, new Date(Date.now() - HOUR_MS));
+    const runner = await downRunner();
+
+    await runner.handleMessage(claimNow);
+
+    expect(activeProblem(await epicHealth())?.problem).toBe('network');
+  });
+
+  it('leaves the grace to a scheduled run', async () => {
+    await recordHealthOk(Platforms.Epic, new Date(Date.now() - HOUR_MS));
+    const runner = await downRunner();
+
+    await runner.getFreeGamesList();
+
+    expect((await epicHealth())?.lastError?.problem).toBe('network');
+    expect(activeProblem(await epicHealth())).toBeNull();
+  });
+});
+
 describe('manual claim', () => {
   beforeEach(() => {
     fakeBrowser.reset();
@@ -1391,7 +1484,6 @@ describe('manual claim', () => {
   // A second "Claim now" on the same day must still check Prime Gaming.
   it('forces the Prime Gaming check past its day-of-week gate', async () => {
     const runner = Object.create(background);
-    runner.clearGamesList = async () => {};
     const forcedArgs: boolean[] = [];
     runner.runFreeGamesChecks = async (force: boolean) => { forcedArgs.push(force); };
 
@@ -4675,7 +4767,7 @@ describe('overlapping runs', () => {
     const runs: string[] = [];
     runner.runFreeGamesChecks = async () => { runs.push('all'); await gate; };
     runner.getEpicGamesList = async () => { runs.push('epic'); };
-    runner.clearGamesList = vi.fn(async () => {});
+    runner.clearUncheckedLists = vi.fn(async () => {});
     return { runner, runs, release: () => release() };
   }
 
@@ -4683,14 +4775,14 @@ describe('overlapping runs', () => {
     const { runner, runs, release } = busyRunner();
     const first = runner.handleMessage({ target: 'background', action: 'claim' });
     await vi.waitFor(() => expect(runs).toEqual(['all']));
-    runner.clearGamesList.mockClear();
+    runner.clearUncheckedLists.mockClear();
 
     await runner.handleMessage({ target: 'background', action: 'claim' });
     release();
     await first;
 
     expect(runs).toEqual(['all']);
-    expect(runner.clearGamesList).not.toHaveBeenCalled();
+    expect(runner.clearUncheckedLists).not.toHaveBeenCalled();
   });
 
   it('ignores "Try again" while a run is in progress', async () => {
@@ -4729,7 +4821,6 @@ describe('overlapping runs', () => {
       let release: () => void = () => {};
       const gate = new Promise<void>((resolve) => { release = resolve; });
       const runs: string[] = [];
-      runner.clearGamesList = vi.fn(async () => {});
       runner.runFreeGamesChecks = async () => { runs.push('all'); await gate; };
       runner.getEpicGamesList = async () => { runs.push('epic'); await gate; };
 
@@ -4744,7 +4835,6 @@ describe('overlapping runs', () => {
   it('answers a failed "Claim now" run without an error', async () => {
     const runner = Object.create(background);
     runner.isRunInProgress = false;
-    runner.clearGamesList = vi.fn(async () => {});
     runner.runFreeGamesChecks = async () => { throw new Error('boom'); };
 
     await expect(runner.answerMessage({ target: 'background', action: 'claim' })).resolves.toBeUndefined();
@@ -5450,7 +5540,6 @@ describe('list-only mode', () => {
     runner.checkIndieGalaWheel = async (shouldSpin: boolean) => { calls.push(`wheel:${shouldSpin}`); };
     runner.getIndieGalaGamesList = async (shouldClaim: boolean) => { calls.push(`indiegala:${shouldClaim}`); };
     runner.checkPrimeGaming = async (shouldCheck: boolean, _force: boolean, shouldClaim: boolean) => { calls.push(`prime:${shouldCheck}:${shouldClaim}`); };
-    runner.clearGamesList = async () => {};
     return { runner, calls };
   }
 

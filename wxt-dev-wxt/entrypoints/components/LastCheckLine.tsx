@@ -1,4 +1,5 @@
 import {useEffect, useState} from "react";
+import {useCheckProblems} from "@/entrypoints/hooks/useCheckProblems.ts";
 import {useStorageValue} from "@/entrypoints/hooks/useStorage.ts";
 import {LAST_CHECK_AT_KEY} from "@/entrypoints/utils/newGames.ts";
 import {lastCheckLabel} from "@/entrypoints/utils/popupText.ts";
@@ -14,6 +15,7 @@ interface LastCheckLineProps {
 // The only place a list-only run's result shows; a status, so a screen reader announces changes.
 function LastCheckLine({newCount, className}: LastCheckLineProps) {
     const lastCheckAt = useStorageValue<string>(LAST_CHECK_AT_KEY);
+    const problems = useCheckProblems();
     const [now, setNow] = useState(() => new Date());
 
     useEffect(() => {
@@ -21,7 +23,7 @@ function LastCheckLine({newCount, className}: LastCheckLineProps) {
         return () => clearInterval(timer);
     }, []);
 
-    const label = lastCheckLabel(lastCheckAt, newCount, now);
+    const label = lastCheckLabel(lastCheckAt, newCount, now, undefined, problems);
     return label ? <p className={`last-check${className ? ` ${className}` : ""}`} role="status">{label}</p> : null;
 }
 

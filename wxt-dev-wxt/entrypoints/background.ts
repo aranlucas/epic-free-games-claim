@@ -253,6 +253,8 @@ export const background = {
   claimTabsThisRun: 0,
   unreachableStoresThisRun: 0,
   listOnlyThisRun: false,
+  // The user started this run, so a store it can't reach is shown at once.
+  isAskedRun: false,
   pickQueue: Promise.resolve() as Promise<void>,
   // Only Epic tabs that clicked "Get" are followed by the pause between checkouts.
   epicCheckoutTabs: new Set<number>(),
@@ -497,6 +499,7 @@ export const background = {
     this.runOutcomes = [];
     this.claimTabsThisRun = 0;
     this.listOnlyThisRun = false;
+    this.isAskedRun = force;
     // One left behind by a worker stopped mid-run would show until a claim tab.
     await setStorageItem(CLAIM_PROGRESS_KEY, null);
     await setStorageItem("isClaiming", true);
@@ -565,6 +568,7 @@ export const background = {
     const claimIndieGala = toggles.claimIndieGala && canReachIndieGala;
     const spinWheel = claimIndieGala && indieGalaWheelCheck === true && hasAccessFor("indieGalaWheelCheck", granted);
     const claimPrimeGaming = toggles.claimPrimeGaming && hasAccessFor("primeGamingCheck", granted);
+    if (force) await this.clearUncheckedLists(claimGog, canReachIndieGala, claimPrimeGaming);
     // A claim tab opened before its content script is registered would just
     // sit there unclaimed.
     await contentScriptSync;
@@ -653,7 +657,7 @@ export const background = {
     this.storeChecksThisRun++;
     this.runOutcomes = [...this.runOutcomes, `${platform} ${problem}`];
     if (problem === "network") this.unreachableStoresThisRun++;
-    await recordHealthError(platform, problem, error instanceof Error ? error.message : String(error));
+    await recordHealthError(platform, problem, error instanceof Error ? error.message : String(error), new Date(), "check", this.isAskedRun);
   },
 
   async showProblemBadge() {
@@ -1067,7 +1071,6 @@ export const background = {
 
     if (request.action === "claim") {
       await this.unlessRunning(async () => {
-        await this.clearGamesList();
         await this.getFreeGamesList(true, undefined, "Claim now");
       });
     } else if (request.action === "retryEpicClaim") {
@@ -1671,7 +1674,10 @@ export const background = {
     // Read before the claim gate: no claim tab opens once "signed out" is stored, so
     // only this can clear it. Only a signed-in header counts, as with Steam's.
     if (loginState === true) await recordLoginState(Platforms.IndieGala, true);
-    if (freebies.length === 0) return;
+    if (freebies.length === 0) {
+      if (force) await this.storeIndieGalaList([]);
+      return;
+    }
 
     // The popup's list only: what's claimed is the claim tabs' record.
     const listed: FreeGame[] = freebies.map((f) => f.game);
@@ -1787,6 +1793,8 @@ export const background = {
     try {
       lookup = await this.loadPrimeLookup(lunaOrigin);
       await this.recordStoreOk(Platforms.PrimeGaming);
+      // Amazon answered: the branches below that list nothing leave none.
+      if (force) await setStorageItem("primeGamingGames", []);
     } catch (e) {
       // Not the store failing: the user's own access is missing, and the claims
       // page would land on that regional site, where no script of ours runs.
@@ -1797,6 +1805,7 @@ export const background = {
         // also clears an older "can't reach" that would contradict the notice.
         await this.recordStoreOk(Platforms.PrimeGaming);
         await setStorageItem(PRIME_REGIONAL_HOST_KEY, regionalHost);
+        if (force) await setStorageItem("primeGamingGames", []);
         return;
       }
       // Recorded even though the claims page below may still work: the
@@ -2032,13 +2041,12 @@ export const background = {
     }
   },
 
-  async clearGamesList() {
-    await setStorageItem("epicGames", []);
-    await setStorageItem("futureGames", []);
-    await setStorageItem("steamGames", []);
-    await setStorageItem("gogGames", []);
-    await updateStorageItem<FreeGame[]>("indieGalaGames", () => []);
-    await setStorageItem("primeGamingGames", []);
+  // "Claim now" empties the lists of the stores it won't ask. The others keep theirs until
+  // the store answers, so one that's down doesn't take its games out of the popup.
+  async clearUncheckedLists(asksGog: boolean, asksIndieGala: boolean, asksPrimeGaming: boolean) {
+    if (!asksGog) await setStorageItem("gogGames", []);
+    if (!asksIndieGala) await updateStorageItem<FreeGame[]>("indieGalaGames", () => []);
+    if (!asksPrimeGaming) await setStorageItem("primeGamingGames", []);
   },
 
   async setBadgeText(text: string) {

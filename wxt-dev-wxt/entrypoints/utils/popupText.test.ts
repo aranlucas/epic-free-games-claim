@@ -313,6 +313,14 @@ describe('lastCheckLabel', () => {
     expect(lastCheckLabel(at(11, 9, 5), 0, now, 'en-GB')).toBe('Checked on 11 Dec, 09:05, no new games');
   });
 
+  it('names a store that failed instead of saying there is nothing new', () => {
+    const problems = [{ platform: Platforms.Epic, problem: 'network' as const }];
+
+    expect(lastCheckLabel(at(12, 9, 5), 0, now, 'en-GB', problems)).toBe("Checked at 09:05, Epic Games: Can't reach store");
+    expect(lastCheckLabel(at(12, 9, 5), 2, now, 'en-GB', problems)).toBe("Checked at 09:05, 2 new games, Epic Games: Can't reach store");
+    expect(lastCheckLabel(null, 0, now, 'en-GB', problems)).toBe("Epic Games: Can't reach store");
+  });
+
   it('is null before any check, and for a corrupt value', () => {
     expect(lastCheckLabel(null, 0, now)).toBeNull();
     expect(lastCheckLabel('not a date', 0, now)).toBeNull();

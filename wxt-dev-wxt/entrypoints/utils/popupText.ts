@@ -162,15 +162,32 @@ export function firstClaimLabel(firstClaimAt: unknown, now: Date, locale: string
 // Under a minute ago, or stamped a moment after the popup last read the clock.
 const JUST_NOW_MS = 60_000;
 
-export function lastCheckLabel(lastCheckAt: unknown, newCount: number, now: Date, locale: string = formatLocale()): string | null {
+// A store that failed is named instead of "no new games", which its check can't tell. A check
+// that reached no store isn't stamped, so before the first one only the failures show.
+export function lastCheckLabel(
+    lastCheckAt: unknown,
+    newCount: number,
+    now: Date,
+    locale: string = formatLocale(),
+    problems: readonly { platform: Platforms; problem: HealthProblem }[] = []
+): string | null {
+    const failed = problems.map(({ platform, problem }) => `${platform}: ${healthLabel(problem)}`);
+    const checked = checkedAtLabel(lastCheckAt, now, locale);
+    if (!checked) return failed.length > 0 ? joinSummary(failed) : null;
+    const found = newCount > 0 ? [tPlural("newGamesCount", newCount)] : failed.length > 0 ? [] : [t("newGamesNone")];
+    return joinSummary([checked, ...found, ...failed]);
+}
+
+function joinSummary(parts: readonly string[]): string {
+    return parts.reduce((summary, part) => t("lastCheckSummary", [summary, part]));
+}
+
+function checkedAtLabel(lastCheckAt: unknown, now: Date, locale: string): string | null {
     if (typeof lastCheckAt !== "string") return null;
     const at = new Date(lastCheckAt);
     if (Number.isNaN(at.getTime())) return null;
-    const checked = now.getTime() - at.getTime() < JUST_NOW_MS
-        ? t("lastCheckJustNow")
-        : at.toDateString() === now.toDateString()
-            ? t("lastCheckToday", at.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }))
-            : t("lastCheckEarlier", at.toLocaleString(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }));
-    const found = newCount > 0 ? tPlural("newGamesCount", newCount) : t("newGamesNone");
-    return t("lastCheckSummary", [checked, found]);
+    if (now.getTime() - at.getTime() < JUST_NOW_MS) return t("lastCheckJustNow");
+    return at.toDateString() === now.toDateString()
+        ? t("lastCheckToday", at.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }))
+        : t("lastCheckEarlier", at.toLocaleString(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }));
 }
