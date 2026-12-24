@@ -122,12 +122,12 @@ Send your message and link, or your logo for the Sponsor tier, through the [cont
 
 ## Development
 
-Built with [WXT](https://wxt.dev/), React and TypeScript. One codebase produces the Chrome (MV3) and Firefox (MV2) builds. Requires Node.js 20 or newer.
+Built with [WXT](https://wxt.dev/), React and TypeScript. One codebase produces the Chrome (MV3) and Firefox (MV2) builds. Use Node.js 22.24 or a newer supported release. CI runs on Node 22.
 
 ```bash
 git clone https://github.com/spin311/epic-free-games-claim.git
 cd epic-free-games-claim/wxt-dev-wxt
-npm install
+npm ci
 
 npm run dev              # Chrome, hot reload
 npm run dev:firefox      # Firefox, hot reload
