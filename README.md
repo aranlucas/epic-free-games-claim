@@ -6,21 +6,7 @@ A browser extension that claims free games from the Epic Games Store, Steam, GOG
 
 [Chrome Web Store](https://chromewebstore.google.com/detail/free-game-claimer-for-ste/mndghaafpgiinfecbbbcppppiblmjepk?utm_source=epic-free-games-claim-readme) · [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/free-game-claime-steam-epic/?utm_source=epic-free-games-claim-readme)
 
-On a phone? On Android it runs in Firefox for Android: install it from the same Firefox Add-ons page (version 4.2.0 and later). There's no version for Chrome on Android or for iPhone.
-
-## Features
-
-- Checks on browser start, every 1, 6 or 12 hours, or once a day at a set hour. Claim now runs a check immediately.
-- Epic Games Store: weekly free games, 100%-off sales, and free mobile games for Android and iOS (iOS in the EU only).
-- Steam: free-to-keep games, with an optional minimum review score.
-- GOG: giveaways.
-- IndieGala: freebies and the daily Wheel of Fortune. Steam keys won on the wheel are activated automatically.
-- Prime Gaming: claims offers and redeems the codes on Amazon Games, Epic Games, GOG, Microsoft Store or Legacy Games. Requires Amazon Prime.
-- Lists current and upcoming free games, filterable by store.
-- List-only mode: checks the stores and lists their free games without claiming any; claim the ones you want from their cards.
-- Keeps codes that could not be redeemed automatically in the popup, ready to copy.
-- Shows sign-in status for each store and explains store errors. Problems can be reported to GitHub from the popup.
-- Available in 15 languages.
+Also runs in Firefox for Android (4.2.0 and later, from the same Firefox Add-ons page). Available in 15 languages.
 
 <p>
   <img src="docs/readme/screenshot-2-settings.png" width="49%" alt="Settings: stores and schedule">
@@ -34,38 +20,21 @@ On a phone? On Android it runs in Firefox for Android: install it from the same 
 ## Setup
 
 1. Sign in to the stores you use, in the same browser.
-2. Open the popup and choose your stores and schedule. Steam and Epic Games are on by default. GOG, IndieGala and Prime Gaming ask for access to their site when you turn them on.
+2. Open the popup and choose your stores and schedule. Steam and Epic Games are on by default. GOG, IndieGala and Prime Gaming ask for access to their site when you turn them on. Prime Gaming requires Amazon Prime.
 
-The first claim runs 30 minutes after installation.
+The first claim runs 30 minutes after installation. List-only mode lists free games without claiming any.
 
-It claims while the browser is running. On Android, Firefox is stopped in the background, so the check runs when you open Firefox again. To claim while your computer is off, the browser has to run on a machine that stays on, in a normal window (Epic blocks headless browsers). [vogler/free-games-claimer](https://github.com/vogler/free-games-claimer) is a command-line tool made for servers.
-
-## What it can and can't access
-
-It claims with the store accounts you're already signed in to, by clicking the same buttons you would.
-
-| Permission | Why |
-|---|---|
-| Steam and Epic Games | To find and claim their free games |
-| Other stores (GOG, IndieGala, Prime Gaming and more) | Only asked for when you turn one on |
-| Tabs | To open a store page in the background and close it after the claim |
-| Scripting | To click the claim button on that page |
-| Alarms | To check on your schedule |
-| Storage | To keep your settings and claimed games |
-| Request headers | To make its own requests to Amazon Luna work |
-
-- It never sees your passwords.
-- It can't read other websites.
-- It doesn't read your browsing history. Chrome and Edge show that warning for the tabs permission.
-- Your sign-ins, settings and claimed games stay in your browser. There's no server and no analytics.
+It claims while the browser is running; on Android, the check runs when you open Firefox again. To claim while your computer is off, the browser has to run on a machine that stays on, in a normal window (Epic blocks headless browsers).
 
 ## Privacy
 
-The extension uses your existing browser sessions and never handles passwords. It has no analytics or tracking, and settings stay in your browser. A Legacy Games email, if you enter one, is sent only to Legacy Games. On uninstall, a feedback page on svitspindler.com opens with the extension version and browser in its address (on Chrome also the browser language and install date). Report a problem opens a GitHub issue form for diagnostics, and nothing is posted until you submit it: on Chrome they're filled into the form through its address, so GitHub receives them when it opens; on Firefox the popup copies them for you to paste.
+It claims with the store accounts you're already signed in to, by clicking the same buttons you would.
 
-## Compared to free-games-claimer
-
-[vogler/free-games-claimer](https://github.com/vogler/free-games-claimer) is a command-line tool that runs with Node or Docker. Free Game Claimer runs in your browser, needs no server, and also supports Steam and IndieGala.
+- It never sees your passwords and can't read other websites. Your sign-ins, settings and claimed games stay in your browser. There's no server and no analytics.
+- It doesn't read your browsing history. Chrome and Edge show that warning for the tabs permission, used to open a store page and close it after the claim.
+- A Legacy Games email, if you enter one, is sent only to Legacy Games.
+- On uninstall, a feedback page on svitspindler.com opens with the extension version and browser in its address (on Chrome also the browser language and install date).
+- Report a problem opens a GitHub issue form, and nothing is posted until you submit it. On Chrome the diagnostics are filled in through its address, so GitHub receives them when it opens; on Firefox the popup copies them for you to paste.
 
 ## Support
 
@@ -122,27 +91,22 @@ Send your message and link, or your logo for the Sponsor tier, through the [cont
 
 ## Development
 
-Built with [WXT](https://wxt.dev/), React and TypeScript. One codebase produces the Chrome (MV3) and Firefox (MV2) builds. Use Node.js 22.24 or a newer supported release. CI runs on Node 22.
+Built with [WXT](https://wxt.dev/), React and TypeScript. Use Node.js 22.24 or a newer supported release.
 
 ```bash
-git clone https://github.com/spin311/epic-free-games-claim.git
-cd epic-free-games-claim/wxt-dev-wxt
+cd wxt-dev-wxt
 npm ci
-
-npm run dev              # Chrome, hot reload
-npm run dev:firefox      # Firefox, hot reload
+npm run dev              # Chrome, hot reload (dev:firefox for Firefox)
 npm run compile          # type check
-npm test                 # unit tests (Vitest)
-npm run build            # dist/chrome-mv3
-npm run build:firefox    # dist/firefox-mv2
-npm run zip              # store zip (zip:firefox for Firefox)
+npm test                 # unit tests
+npm run build            # dist/chrome-mv3 (build:firefox: dist/firefox-mv2)
 ```
 
-To load a build, open `chrome://extensions`, enable Developer mode and choose Load unpacked with `dist/chrome-mv3`. In Firefox, open `about:debugging`, select This Firefox and load `dist/firefox-mv2/manifest.json` as a temporary add-on.
+To load a build, open `chrome://extensions`, enable Developer mode and choose Load unpacked with `dist/chrome-mv3`. In Firefox, open `about:debugging`, select This Firefox and load `dist/firefox-mv2/manifest.json`.
 
 ## Contributing
 
-Issues and pull requests are welcome. For a broken store, use Report a problem in the popup; it includes the details needed to fix it. If a comment on your issue tells you to run a command or download a fix, don't: Free Game Claimer never needs you to run anything in PowerShell, Terminal or the Run box, so that comment is a scam. Run `npm run compile` and `npm test` before opening a pull request. To add or update a translation, see [CONTRIBUTING.md](CONTRIBUTING.md).
+For a broken store, use Report a problem in the popup. If a comment on your issue tells you to run a command or download a fix, don't: Free Game Claimer never needs you to run anything in PowerShell, Terminal or the Run box, so that comment is a scam. See [CONTRIBUTING.md](CONTRIBUTING.md) for pull requests and translations.
 
 ## License
 
