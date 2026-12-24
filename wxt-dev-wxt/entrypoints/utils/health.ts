@@ -54,6 +54,8 @@ export interface HealthError {
     // "network" only: when this streak of network failures began. Older records lack it:
     // the streak then starts at `at`.
     since?: string;
+    // "network" only: the user started a check of this streak, so it shows without the grace.
+    asked?: boolean;
 }
 
 export type HealthDetail = string | { key: HealthDetailKey; note?: string };
@@ -93,7 +95,7 @@ function isDroppedResponse(error: unknown): boolean {
     return error instanceof TypeError && /network|fetch/i.test(error.message);
 }
 
-// A shorter streak of network errors usually clears by the next run. Under a day, so a daily
+// For scheduled runs: a shorter streak of network errors usually clears by the next one. Under a day, so a daily
 // run failing twice shows it on the second day even when the alarm fires a little early.
 export const NETWORK_PROBLEM_GRACE_MS = 20 * 60 * 60 * 1000;
 
@@ -115,15 +117,17 @@ export function activeProblem(health: PlatformHealth | null | undefined): Health
 }
 
 function isNetworkProblemTooRecent(error: HealthError, lastOkAt: string | null): boolean {
-    if (error.problem !== "network" || !lastOkAt) return false;
+    if (error.problem !== "network" || !lastOkAt || error.asked) return false;
     // An unreadable date is NaN, never within the grace: shown.
     return Date.parse(error.at) - Date.parse(error.since ?? error.at) < NETWORK_PROBLEM_GRACE_MS;
 }
 
-function networkStreakStart(previous: PlatformHealth, now: string): string {
+function networkStreak(previous: PlatformHealth, now: string, isAsked: boolean): Pick<HealthError, "since" | "asked"> {
     const unresolved = unresolvedProblem(previous);
-    if (unresolved?.problem !== "network") return now;
-    return unresolved.since ?? unresolved.at;
+    const streak = unresolved?.problem === "network" ? unresolved : null;
+    const since = streak?.since ?? streak?.at ?? now;
+    // Kept by the runs after it: a warning the user saw stays until the store answers.
+    return isAsked || streak?.asked ? { since, asked: true } : { since };
 }
 
 async function readHealth(key: string): Promise<PlatformHealth> {
@@ -145,13 +149,14 @@ export async function recordHealthError(
     problem: HealthProblem,
     detail: HealthDetail,
     now: Date = new Date(),
-    stage: HealthStage = "check"
+    stage: HealthStage = "check",
+    isAsked: boolean = false
 ): Promise<PlatformHealth> {
     const key = healthKey(platform, stage);
     const described = typeof detail === "string" ? { detail } : { detail: detail.note ?? "", detailKey: detail.key };
     const previous = await readHealth(key);
     const at = now.toISOString();
-    const streak = problem === "network" ? { since: networkStreakStart(previous, at) } : {};
+    const streak = problem === "network" ? networkStreak(previous, at, isAsked) : {};
     const lastError: HealthError = { problem, ...described, at, ...streak };
     const health: PlatformHealth = { ...previous, lastError };
     await setStorageItem(key, health);

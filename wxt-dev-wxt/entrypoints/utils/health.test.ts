@@ -109,6 +109,19 @@ describe('activeProblem for a store that could not be reached', () => {
     expect(activeProblem(await record())?.since).toBe('2026-12-09T08:00:00.000Z');
   });
 
+  it('is shown at once when the user asked for the check, until the store answers', async () => {
+    await recordHealthOk(Platforms.Epic, at('2026-12-09T07:00:00Z'));
+    await recordHealthError(Platforms.Epic, 'network', 'Failed to fetch', at('2026-12-09T08:00:00Z'), 'check', true);
+    expect(activeProblem(await record())?.problem).toBe('network');
+
+    await failNetwork(at('2026-12-09T09:00:00Z'));
+    expect(activeProblem(await record())).toMatchObject({ since: '2026-12-09T08:00:00.000Z', at: '2026-12-09T09:00:00.000Z' });
+
+    await recordHealthOk(Platforms.Epic, at('2026-12-09T10:00:00Z'));
+    await failNetwork(at('2026-12-09T11:00:00Z'));
+    expect(activeProblem(await record())).toBeNull();
+  });
+
   it('starts over after an OK', async () => {
     await failNetwork(at('2026-12-09T07:00:00Z'));
     await failNetwork(at('2026-12-09T17:00:00Z'));
