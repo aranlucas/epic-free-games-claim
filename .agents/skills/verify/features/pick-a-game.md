@@ -26,8 +26,8 @@ see "getByRole('button', { name: 'Started' })"; pw --raw tab-list; shot picked
 2. Wait until the extension gives up on the tab. The log names `/p/stub-game` and says `got no answer`. The counter is still empty.
 
 ```sh
-last() { stored '[s.activityLog.at(-1).text, s.counter ?? 0]'; }
-for i in $(seq 80); do last | grep -q 'got no answer' && break; sleep 0.25; done; last
+last_log() { stored '[s.activityLog.at(-1).text, s.counter ?? 0]'; }
+for i in $(seq 80); do last_log | grep -q 'got no answer' && break; sleep 0.25; done; last_log
 pw --raw snapshot | grep 'games claimed'
 ```
 

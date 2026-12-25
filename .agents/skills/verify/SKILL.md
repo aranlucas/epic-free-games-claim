@@ -14,7 +14,7 @@ The browser cannot reach any store: every host name fails to resolve, and only t
 Needs Node 22 or newer. No secrets, no ports. Run everything in one zsh or bash shell, from the repo root. The npm cache, browser and profile go in a private folder, so the first launch downloads about 400 MB.
 
 ```sh
-EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}; RUN=$(mktemp -d); APP=$PWD/wxt-dev-wxt; mkdir "$RUN/home"
+EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}; RUN=$(mktemp -d); APP=$PWD/wxt-dev-wxt; mkdir "$RUN/home"; echo "RUN='$RUN' EVIDENCE='$EVIDENCE'"
 iso() { HOME="$RUN/home" "$@"; }
 sources() { (cd "$APP" && iso git ls-files -co --exclude-standard | sort | while read -r f; do [ -f "$f" ] && shasum "$f"; done); }
 build() { (cd "$APP" && iso npm ci && iso npx playwright install --no-shell chromium && sources > "$RUN/sources" && iso npm run build && cp -R dist/chrome-mv3 "$RUN/ext" && shasum -a 256 "$RUN/ext/background.js" | cut -d' ' -f1 > "$RUN/built" && iso npm install --prefix "$RUN/cli" @playwright/cli@0.1.27); }
@@ -78,13 +78,17 @@ Run the helpers in [features/README.md](features/README.md), then the files your
 
 ## Clean up
 
-Works after a crash too. It stops only processes that `launch` recorded, and keeps `$EVIDENCE`.
+Works after a crash too. It stops only processes whose command names this run's own folder, and keeps `$EVIDENCE`. In a new shell, first paste the `RUN=… EVIDENCE=…` line that Launch printed.
 
 ```sh
-cli close > /dev/null 2>&1
-for p in $(cat "$RUN/pids"); do ps -o command= -p "$p" | grep -qF "$RUN/" && kill "$p"; done
-for i in $(seq 40); do pgrep -f "$RUN/" > /dev/null || break; sleep 0.25; done
-pgrep -fl "$RUN/" || { rm -rf "${RUN:?}" && echo "stopped"; }; ls -d "$EVIDENCE"
+if [ -d "${RUN:-}" ]; then
+  for s in TERM KILL; do
+    for p in $(pgrep -f "$RUN/"); do kill -s "$s" "$p" 2> /dev/null; done
+    for i in $(seq 40); do pgrep -f "$RUN/" > /dev/null || break; sleep 0.25; done
+  done
+  pgrep -fl "$RUN/" || { rm -rf "$RUN" && echo "stopped"; }
+  ls -d "$EVIDENCE"
+else echo "FAIL: paste the RUN= line from Launch first"; fi
 ```
 
 ## Report
