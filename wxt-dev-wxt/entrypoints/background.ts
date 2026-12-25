@@ -556,8 +556,8 @@ export const background = {
         ]);
     const toggles = resolvePlatformToggles({ steamCheck, epicCheck, gogCheck, indieGalaCheck, primeGamingCheck });
     this.listOnlyThisRun = isListOnly(listOnly);
-    // Asked before each store: switched on during the run (Epic's claims can
-    // take minutes), list-only mode stops the claims still to come.
+    // Asked before each store: switched on during the run, list-only mode
+    // stops the claims still to come.
     const shouldClaim = async () => !this.listOnlyThisRun && !(await this.readListOnly());
     // A flag left on while its hosts aren't granted (revoked, or set before an
     // update) counts as off.
@@ -572,9 +572,6 @@ export const background = {
     // A claim tab opened before its content script is registered would just
     // sit there unclaimed.
     await contentScriptSync;
-    // No fallback tab for Epic: its store page lacks the selectors a scrape needs,
-    // and the API rarely fails for long. Extras are listed whenever Epic is on.
-    await this.runStoreCheck(Platforms.Epic, claimEpic, async () => this.getEpicGamesList(claimEpic && await shouldClaim(), force, claimEpic));
     await this.runStoreCheck(Platforms.Steam, claimSteam, async () => this.getSteamGamesList(claimSteam && await shouldClaim(), force), STEAM_GAMES_URL);
     // Skipped entirely when off: unlike the other stores' public APIs, GOG's
     // needs the user's session and can fail (signed out, transport errors).
@@ -606,6 +603,11 @@ export const background = {
       if (claimPrimeGaming) await this.recordStoreFailure(Platforms.PrimeGaming, e);
       else console.error("checkPrimeGaming failed:", e);
     }
+    // Epic goes last: its claims run one at a time with long pauses, and every
+    // other store would wait minutes for them.
+    // No fallback tab for Epic: its store page lacks the selectors a scrape needs,
+    // and the API rarely fails for long. Extras are listed whenever Epic is on.
+    await this.runStoreCheck(Platforms.Epic, claimEpic, async () => this.getEpicGamesList(claimEpic && await shouldClaim(), force, claimEpic));
   },
 
   // Health is recorded only while the store is on: the popup shows nothing for
