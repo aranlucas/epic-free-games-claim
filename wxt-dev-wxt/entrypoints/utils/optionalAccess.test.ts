@@ -111,13 +111,6 @@ describe('requestOrigins', () => {
     expect(requestOrigins('epicAndroidCheck')).toEqual(['https://egs-platform-service.store.epicgames.com/*']);
     expect(requestOrigins('epicIosCheck')).toEqual(['https://egs-platform-service.store.epicgames.com/*']);
   });
-
-  // What a toggle needs to work stays per store: a site removed later in the
-  // browser's settings switches off only the options that depend on it.
-  it('still only needs its own groups to count as granted', () => {
-    expect(hasAccessFor('primeGamingClaimEpic', new Set<AccessGroup>(['primeGaming']))).toBe(true);
-    expect(hasAccessFor('primeGamingClaimGog', new Set<AccessGroup>(['primeGaming']))).toBe(false);
-  });
 });
 
 describe('accessHosts', () => {

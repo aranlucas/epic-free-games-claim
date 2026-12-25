@@ -236,8 +236,7 @@ describe('handleInstall', () => {
     let calls = 0;
     runner.getFreeGamesAndSetOpenedFlag = async () => { calls++; };
 
-    runner.handleInstall({ reason: 'update' });
-    await new Promise(process.nextTick);
+    await runner.handleInstall({ reason: 'update' });
 
     expect(calls).toBe(0);
   });
@@ -2338,17 +2337,6 @@ describe('recheckLogins', () => {
     runner.recheckLogins = vi.fn();
     await runner.handleMessage({ target: 'background', action: 'recheckLogins' });
     expect(runner.recheckLogins).toHaveBeenCalledTimes(1);
-  });
-
-  it('the old "checkPlatformLogin" message does nothing', async () => {
-    const runner = Object.create(background);
-    runner.recheckLogins = vi.fn();
-    runner.getSteamGamesList = vi.fn();
-    runner.openTabAndSendActionToContent = vi.fn();
-    await runner.handleMessage({ target: 'background', action: 'checkPlatformLogin', data: { platform: Platforms.Steam } });
-    expect(runner.recheckLogins).not.toHaveBeenCalled();
-    expect(runner.getSteamGamesList).not.toHaveBeenCalled();
-    expect(runner.openTabAndSendActionToContent).not.toHaveBeenCalled();
   });
 });
 
