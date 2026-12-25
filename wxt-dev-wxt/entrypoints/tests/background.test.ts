@@ -5574,22 +5574,22 @@ describe('list-only mode', () => {
 
     await runner.runFreeGamesChecks();
 
-    expect(calls).toEqual(['epic:false:true', 'steam:false', 'gog:false', 'wheel:false', 'indiegala:false', 'prime:true:false']);
+    expect(calls).toEqual(['steam:false', 'gog:false', 'wheel:false', 'indiegala:false', 'prime:true:false', 'epic:false:true']);
   });
 
-  // Epic's claims can take minutes, time enough to switch it on.
+  // A store's claims take time enough to switch it on.
   it('claims at none of the stores still to come once it is switched on during a run', async () => {
     await switchEveryStoreOn();
     await setStorageItem('listOnly', false);
     const { runner, calls } = listingRunner();
-    runner.getEpicGamesList = async (shouldClaim: boolean, _force: boolean, listExtras: boolean) => {
-      calls.push(`epic:${shouldClaim}:${listExtras}`);
+    runner.getSteamGamesList = async (shouldClaim: boolean) => {
+      calls.push(`steam:${shouldClaim}`);
       await setStorageItem('listOnly', true);
     };
 
     await runner.runFreeGamesChecks();
 
-    expect(calls).toEqual(['epic:true:true', 'steam:false', 'gog:false', 'wheel:false', 'indiegala:false', 'prime:true:false']);
+    expect(calls).toEqual(['steam:true', 'gog:false', 'wheel:false', 'indiegala:false', 'prime:true:false', 'epic:false:true']);
   });
 
   it('claims as before once it is switched off', async () => {
@@ -5599,7 +5599,7 @@ describe('list-only mode', () => {
 
     await runner.runFreeGamesChecks();
 
-    expect(calls).toEqual(['epic:true:true', 'steam:true', 'gog:true', 'wheel:true', 'indiegala:true', 'prime:true:true']);
+    expect(calls).toEqual(['steam:true', 'gog:true', 'wheel:true', 'indiegala:true', 'prime:true:true', 'epic:true:true']);
   });
 
   it("lists Epic's games, a sale included, with no claim tab", async () => {
@@ -5696,8 +5696,8 @@ describe('list-only mode', () => {
 
     await runner.handleMessage({ target: 'background', action: 'claim' });
 
-    expect(calls).toEqual(['epic:false:true', 'steam:false', 'wheel:false', 'indiegala:false', 'prime:false:false']);
-    expect((await readActivityLog()).at(-1)?.text).toBe('run (Claim now, list only): Epic Games OK, Steam OK');
+    expect(calls).toEqual(['steam:false', 'wheel:false', 'indiegala:false', 'prime:false:false', 'epic:false:true']);
+    expect((await readActivityLog()).at(-1)?.text).toBe('run (Claim now, list only): Steam OK, Epic Games OK');
   });
 
   it('a scheduled run says it was list-only too', async () => {
@@ -5705,7 +5705,7 @@ describe('list-only mode', () => {
 
     await runner.getFreeGamesList();
 
-    expect((await readActivityLog()).at(-1)?.text).toBe('run (scheduled, list only): Epic Games OK, Steam OK');
+    expect((await readActivityLog()).at(-1)?.text).toBe('run (scheduled, list only): Steam OK, Epic Games OK');
   });
 
   // "Try again" would otherwise claim every game Epic lists.
