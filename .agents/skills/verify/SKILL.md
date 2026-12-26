@@ -14,10 +14,15 @@ The browser cannot reach any store: every host name fails to resolve, and only t
 Needs Node 22 or newer. No secrets, no ports. Run everything in one zsh or bash shell, from the repo root. The npm cache, browser and profile go in a private folder, so the first launch downloads about 400 MB.
 
 ```sh
+evidence_id() {
+  [ -d "$EVIDENCE" ] && [ ! -L "$EVIDENCE" ] &&
+    node -e 'const fs=require("node:fs"), p=process.argv[1], s=fs.statSync(p,{bigint:true}); console.log(JSON.stringify([fs.realpathSync(p),String(s.dev),String(s.ino)]))' -- "$EVIDENCE"
+}
 READY= RUN= APP=$PWD/wxt-dev-wxt
-EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)} && [ -d "$EVIDENCE" ] &&
+EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)} && proof=$(evidence_id) &&
   RUN=$(mktemp -d) && [ -n "$RUN" ] && RUN=$(cd "$RUN" && pwd -P) &&
-  mkdir "$RUN/home" && printf '%s\n' "$RUN" "$EVIDENCE" > "$RUN/.claimer-run" &&
+  mkdir "$RUN/home" && printf '%s\n' "$proof" > "$RUN/.claimer-evidence" &&
+  printf '%s\n' "$RUN" "$EVIDENCE" > "$RUN/.claimer-run" &&
   echo "RUN='$RUN' EVIDENCE='$EVIDENCE'" || RUN=
 iso() { HOME="$RUN/home" "$@"; }
 sources() { (cd "$APP" && iso git ls-files -co --exclude-standard | sort | while read -r f; do [ -f "$f" ] && shasum "$f"; done); }
@@ -49,7 +54,8 @@ async (page) => {
 JS
 }
 launch() {
-  [ -n "$RUN" ] && printf '%s\n' "$RUN" "$EVIDENCE" | cmp -s - "$RUN/.claimer-run" || return 1
+  [ -n "$RUN" ] && proof=$(evidence_id) && printf '%s\n' "$proof" | cmp -s - "$RUN/.claimer-evidence" &&
+    printf '%s\n' "$RUN" "$EVIDENCE" | cmp -s - "$RUN/.claimer-run" || return 1
   build > "$EVIDENCE/build.log" 2>&1 && (cd "$RUN" && files) || { tail -20 "$EVIDENCE/build.log"; return 1; }
   cli open --config="$RUN/cli.json" about:blank > "$EVIDENCE/open.log" 2>&1 &&
   stub --body-file=epic.json && run_file popup.js
@@ -83,9 +89,13 @@ Run the helpers in [features/README.md](features/README.md), then the files your
 
 ## Clean up
 
-In a new shell, paste the `RUN=… EVIDENCE=…` line from Launch first. Run outside the private folder. Build commands hold the run marker open on descriptor 9 even outside the private folder. Cleanup opens the home directory on the same descriptor to check that it is visible. If a build is still running or either listing misses a live process, keep the folder. Retry after the build exits and inspection works.
+In a new shell, paste the `RUN=… EVIDENCE=…` line from Launch first. Run outside the private folder. Build commands hold the run marker open on descriptor 9 even outside the private folder. Cleanup opens the home directory on the same descriptor to check that it is visible. If a build is still running or either listing misses a live process, keep the folder. An unknown process in the folder also blocks cleanup. Retry once it leaves, the build exits and the original evidence directory is back in place.
 
 ```sh
+evidence_id() {
+  [ -d "$EVIDENCE" ] && [ ! -L "$EVIDENCE" ] &&
+    node -e 'const fs=require("node:fs"), p=process.argv[1], s=fs.statSync(p,{bigint:true}); console.log(JSON.stringify([fs.realpathSync(p),String(s.dev),String(s.ino)]))' -- "$EVIDENCE"
+}
 ours() {
   local first last procs folders user
   user=$(id -u) &&
@@ -99,12 +109,14 @@ ours() {
     !section && $2==user && $3!~/^Z/ { live[$1]=1 }
     section=="COMMANDS" && $1~/^[0-9]+$/ && NF>=7 {
       start[$1]=$2 " " $3 " " $4 " " $5 " " $6
-      if (index($7,dir)==1 || ($7~/\/node$/ && index($8,dir "cli/")==1)) owned[$1]=1
+      if (index($7,dir "home/")==1 && $7~/\/ms-playwright\/chromium-[0-9]+\//) owned[$1]=1
+      if ($7~/\/node$/ && $8==dir "cli/node_modules/playwright-core/lib/entry/cliDaemon.js" && $9=="claimer") owned[$1]=1
+      if (index($7,dir)==1 || ($7~/\/node$/ && index($8,dir)==1)) usingRun[$1]=1
     }
     section=="FILES" {
       if (/^p[0-9]+$/) { pid=substr($0,2); fd="" }
       if (/^f/) fd=substr($0,2)
-      if (/^n\// && fd=="cwd") { cwd[pid]=1; if (index(substr($0,2) "/",dir)==1) owned[pid]=1 }
+      if (/^n\// && fd=="cwd") { cwd[pid]=1; if (index(substr($0,2) "/",dir)==1) usingRun[pid]=1 }
       if (fd=="9" && $0=="n" dir "home") probe=1
       if (fd=="9" && $0=="n" dir ".claimer-run") busy=1
     }
@@ -114,13 +126,15 @@ ours() {
     }
     END {
       if (bad || busy || !probe || !seen || (me in owned)) exit 1
+      for (p in usingRun) if (!(p in owned)) exit 1
       for (p in owned) if (!start[p] || !cwd[p]) exit 1
       for (p in owned) print p (detail ? " " start[p] : "")
     }'
 } 9< "$RUN/home"
 clean_up() {
-  local pids sig i p started current
+  local pids sig i p started current proof
   [ -n "${RUN:-}" ] && [ -d "${EVIDENCE:-}" ] && [ -f "$RUN/.claimer-run" ] && [ ! -L "$RUN/.claimer-run" ] &&
+    [ ! -L "$RUN/.claimer-evidence" ] && proof=$(evidence_id) && printf '%s\n' "$proof" | cmp -s - "$RUN/.claimer-evidence" &&
     [ "$RUN" = "$(cd "$RUN" && pwd -P)" ] &&
     printf '%s\n' "$RUN" "$EVIDENCE" | cmp -s - "$RUN/.claimer-run" || return 1
   for sig in TERM KILL; do
@@ -138,7 +152,8 @@ PIDS
       sleep 0.25
     done
   done
-  [ -z "$pids" ] && rm -rf "${RUN:?}" && ls -d "$EVIDENCE" && echo stopped
+  [ -z "$pids" ] && [ "$(evidence_id)" = "$proof" ] &&
+    rm -rf "${RUN:?}" && ls -d "$EVIDENCE" && echo stopped
 }
 clean_up || { echo "FAIL: check the Launch line, active build and process list"; false; }
 ```
