@@ -14,7 +14,11 @@ The browser cannot reach any store: every host name fails to resolve, and only t
 Needs Node 22 or newer. No secrets, no ports. Run everything in one zsh or bash shell, from the repo root. The npm cache, browser and profile go in a private folder, so the first launch downloads about 400 MB.
 
 ```sh
-EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}; RUN=$(mktemp -d); APP=$PWD/wxt-dev-wxt; mkdir "$RUN/home"; echo "RUN='$RUN' EVIDENCE='$EVIDENCE'"
+READY= RUN= APP=$PWD/wxt-dev-wxt
+EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)} && [ -d "$EVIDENCE" ] &&
+  RUN=$(mktemp -d) && [ -n "$RUN" ] && RUN=$(cd "$RUN" && pwd -P) &&
+  mkdir "$RUN/home" && printf '%s\n' "$RUN" "$EVIDENCE" > "$RUN/.claimer-run" &&
+  echo "RUN='$RUN' EVIDENCE='$EVIDENCE'" || RUN=
 iso() { HOME="$RUN/home" "$@"; }
 sources() { (cd "$APP" && iso git ls-files -co --exclude-standard | sort | while read -r f; do [ -f "$f" ] && shasum "$f"; done); }
 build() { (cd "$APP" && iso npm ci && iso npx playwright install --no-shell chromium && sources > "$RUN/sources" && iso npm run build && cp -R dist/chrome-mv3 "$RUN/ext" && shasum -a 256 "$RUN/ext/background.js" | cut -d' ' -f1 > "$RUN/built" && iso npm install --prefix "$RUN/cli" @playwright/cli@0.1.27); }
@@ -45,9 +49,10 @@ async (page) => {
 JS
 }
 launch() {
+  [ -n "$RUN" ] && printf '%s\n' "$RUN" "$EVIDENCE" | cmp -s - "$RUN/.claimer-run" || return 1
   build > "$EVIDENCE/build.log" 2>&1 && (cd "$RUN" && files) || { tail -20 "$EVIDENCE/build.log"; return 1; }
-  cli open --config="$RUN/cli.json" about:blank > "$EVIDENCE/open.log" 2>&1
-  pgrep -f "$RUN/" > "$RUN/pids" && stub --body-file=epic.json && run_file popup.js
+  cli open --config="$RUN/cli.json" about:blank > "$EVIDENCE/open.log" 2>&1 &&
+  stub --body-file=epic.json && run_file popup.js
 }
 ```
 
@@ -78,17 +83,37 @@ Run the helpers in [features/README.md](features/README.md), then the files your
 
 ## Clean up
 
-Works after a crash too. It stops only processes whose command names this run's own folder, and keeps `$EVIDENCE`. In a new shell, first paste the `RUN=… EVIDENCE=…` line that Launch printed.
+In a new shell, paste the `RUN=… EVIDENCE=…` line from Launch first. Run outside the private folder. If inspection fails, keep the folder and retry once both tools work.
 
 ```sh
-if [ -d "${RUN:-}" ]; then
-  for s in TERM KILL; do
-    for p in $(pgrep -f "$RUN/"); do kill -s "$s" "$p" 2> /dev/null; done
-    for i in $(seq 40); do pgrep -f "$RUN/" > /dev/null || break; sleep 0.25; done
+ours() {
+  local procs folders
+  procs=$(ps -ww -U "$(id -un)" -o pid=,command=) && folders=$(lsof -a -u "$(id -u)" -d cwd -Fpn) || return 1
+  printf '%s\n' "$procs" "$folders" | awk -v me="$$" -v dir="$RUN/" '
+    /^p[0-9]+$/ { pid=substr($0,2); next }
+    /^n/ { if (pid==me) cwd=1; if (index(substr($0,2) "/",dir)==1) owned[pid]=1; next }
+    $1==me { shell=1 }
+    $1~/^[0-9]+$/ && (index($2,dir)==1 || ($2~/\/node$/ && index($3,dir "cli/")==1)) { owned[$1]=1 }
+    END { if (!shell || !cwd || (me in owned)) exit 1; for (p in owned) print p }'
+}
+clean_up() {
+  local pids sig i
+  [ -n "${RUN:-}" ] && [ -d "${EVIDENCE:-}" ] && [ -f "$RUN/.claimer-run" ] && [ ! -L "$RUN/.claimer-run" ] &&
+    [ "$RUN" = "$(cd "$RUN" && pwd -P)" ] &&
+    printf '%s\n' "$RUN" "$EVIDENCE" | cmp -s - "$RUN/.claimer-run" || return 1
+  for sig in TERM KILL; do
+    pids=$(ours) || return 1
+    [ -n "$pids" ] || break
+    printf '%s\n' "$pids" | while read -r p; do kill -s "$sig" "$p" 2>/dev/null; done
+    for i in {1..40}; do
+      pids=$(ours) || return 1
+      [ -n "$pids" ] || break
+      sleep 0.25
+    done
   done
-  pgrep -fl "$RUN/" || { rm -rf "$RUN" && echo "stopped"; }
-  ls -d "$EVIDENCE"
-else echo "FAIL: paste the RUN= line from Launch first"; fi
+  [ -z "$pids" ] && rm -rf "${RUN:?}" && ls -d "$EVIDENCE" && echo stopped
+}
+clean_up || { echo "FAIL: check the Launch line and process list"; false; }
 ```
 
 ## Report
