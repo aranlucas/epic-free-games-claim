@@ -17,7 +17,7 @@ npm run store-images              # everything
 npm run store-images -- pl it     # only those languages (en for the English set; es_419 renders es)
 ```
 
-Once per machine: `npx playwright install chromium`, `pip install pillow selenium`, and Firefox in /Applications. Look at every image before uploading.
+Once per machine: `npx playwright install chromium`, `npm ci` in `wxt-dev-wxt/` for Sharp and Selenium, and Firefox in /Applications. Look at every image before uploading.
 
 - `tools/showcaseGames.mjs` lists the games the popup shows. Keep it to games that were really free on the store each card names.
 - To add a language, run `node store-assets/tools/captions.mjs <locale>` from the repository's root and translate the captions with the popup's own words. Have a native speaker check them. `npm test` checks the file.

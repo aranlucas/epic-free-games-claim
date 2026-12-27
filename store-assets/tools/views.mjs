@@ -1,5 +1,5 @@
 // The popup states the store images show, shared by capture.mjs (Chrome) and
-// capture_firefox.py (Firefox, which reads them as JSON: node views.mjs).
+// capture_firefox.mjs (Firefox, which reads them as JSON: node views.mjs).
 import fs from "node:fs";
 import * as showcase from "./showcaseGames.mjs";
 

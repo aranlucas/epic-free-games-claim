@@ -1,12 +1,12 @@
 // Renders every source/*.html at its exact store size with Chrome's popup captures into
 // chrome/, and the screenshots with Firefox's into firefox/ (Firefox Add-ons has no promo
-// tiles), as 24-bit RGB PNGs with no alpha, via finalize.py.
+// tiles), as 24-bit RGB PNGs with no alpha, via finalize.mjs.
 // Run from wxt-dev-wxt/ after both captures: node ../store-assets/tools/render.mjs
 // --locale <name> (or STORE_LOCALE) renders that locale's Chrome screenshots instead,
 // from raw-ui/chrome/<name>/ and source/i18n/<name>.json, into chrome/<name>/;
 // --locale all renders every locale in source/i18n/locales.json. Locales listed under
 // "copies" there (es_419) are copied from theirs (es) after it renders.
-import { execFileSync } from "node:child_process";
+import { finalize } from "./finalize.mjs";
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
@@ -33,7 +33,7 @@ try {
         for (const file of files) await renderPage(file, browserName, tmpDir);
         const outDir = path.join(ROOT, browserName);
         fs.mkdirSync(outDir, { recursive: true });
-        execFileSync("python3", ["-I", path.join(import.meta.dirname, "finalize.py"), tmpDir, outDir], { stdio: "inherit" });
+        await finalize(tmpDir, outDir);
         fs.rmSync(tmpDir, { recursive: true, force: true });
     }
 } finally {
@@ -65,7 +65,7 @@ async function renderLocales(names) {
         const outDir = path.join(ROOT, "chrome", name);
         fs.rmSync(outDir, { recursive: true, force: true });
         fs.mkdirSync(outDir, { recursive: true });
-        execFileSync("python3", ["-I", path.join(import.meta.dirname, "finalize.py"), tmpDir, outDir], { stdio: "inherit" });
+        await finalize(tmpDir, outDir);
         fs.rmSync(tmpDir, { recursive: true, force: true });
         for (const [copy, from] of Object.entries(I18N.copies ?? {})) {
             if (from !== name) continue;
