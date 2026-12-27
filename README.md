@@ -8,6 +8,8 @@ A browser extension that claims free games from the Epic Games Store, Steam, GOG
 
 Also runs in Firefox for Android (4.2.0 and later, from the same Firefox Add-ons page). Available in 15 languages.
 
+[Set up a store](#setup) · [Review permissions and privacy](#privacy) · [Build the extension](CONTRIBUTING.md)
+
 <p>
   <img src="docs/readme/screenshot-2-settings.png" width="49%" alt="Settings: stores and schedule">
   <img src="docs/readme/screenshot-3-prime.png" width="49%" alt="Prime Gaming: where each code is redeemed">
@@ -22,7 +24,7 @@ Also runs in Firefox for Android (4.2.0 and later, from the same Firefox Add-ons
 1. Sign in to the stores you use, in the same browser.
 2. Open the popup and choose your stores and schedule. Steam and Epic Games are on by default. GOG, IndieGala and Prime Gaming ask for access to their site when you turn them on. Prime Gaming requires Amazon Prime.
 
-The first claim runs 30 minutes after installation. List-only mode lists free games without claiming any.
+Prefer to review offers yourself? Choose **List-only** before the first scheduled claim, 30 minutes after installation. The extension then lists offers and waits for you to choose what to claim.
 
 It claims while the browser is running; on Android, the check runs when you open Firefox again. To claim while your computer is off, the browser has to run on a machine that stays on, in a normal window (Epic blocks headless browsers).
 
