@@ -153,9 +153,18 @@ function csvCell(value: string): string {
     return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
+// Match the local day shown in Claimed, including when the UTC date falls in another month.
+function localClaimDate(claimedAt: string): string {
+    const date = new Date(claimedAt);
+    const year = String(date.getFullYear()).padStart(4, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+}
+
 export function claimHistoryCsv(history: readonly ClaimRecord[]): string {
     const rows = history.map((record) => [
-        record.claimedAt.slice(0, 10), record.platform, record.store ?? "", record.title, record.link ?? "",
+        localClaimDate(record.claimedAt), record.platform, record.store ?? "", record.title, record.link ?? "",
     ].map(csvCell).join(","));
     return ["date,platform,store,title,link", ...rows].join("\r\n");
 }

@@ -1,3 +1,6 @@
+// @vitest-environment node
+import { fakeBrowser } from 'wxt/testing';
+import { getStorageItem, setStorageItem } from '@/entrypoints/hooks/useStorage.ts';
 import { describe, expect, it } from 'vitest';
 import { Platforms } from '../enums/platforms';
 import { FreeGame } from '../types/freeGame';
@@ -5,6 +8,7 @@ import {
   addClaimRecord,
   CLAIMED_SEARCH_MIN,
   matchesTitleSearch,
+  CLAIM_HISTORY_KEY,
   CLAIM_HISTORY_LIMIT,
   claimHistoryCsv,
   ClaimRecord,
@@ -18,7 +22,7 @@ import {
   storeTotals,
 } from './claimHistory';
 
-const NOW = new Date('2026-12-13T18:00:00.000Z');
+const NOW = new Date(2026, 11, 13, 12);
 
 const game = (overrides: Partial<FreeGame> = {}): FreeGame => ({
   title: 'Julai',
@@ -193,6 +197,27 @@ describe('storeTotals', () => {
 });
 
 describe('claimHistoryCsv', () => {
+  it('exports the local calendar days shown in Claimed across New Year', async () => {
+    fakeBrowser.reset();
+    const stored = [
+      record({ title: 'After', claimedAt: new Date(2027, 0, 1, 0, 15).toISOString() }),
+      record({ title: 'Before', claimedAt: new Date(2026, 11, 31, 23, 45).toISOString() }),
+    ];
+    await setStorageItem(CLAIM_HISTORY_KEY, stored);
+    const history = readClaimHistory(await getStorageItem(CLAIM_HISTORY_KEY));
+
+    expect(groupByMonth(history, 'en-US').map((group) => group.label)).toEqual(['January 2027', 'December 2026']);
+    expect(claimHistoryCsv(history).split('\r\n').slice(1)).toEqual([
+      '2027-01-01,Epic Games,,After,',
+      '2026-12-31,Epic Games,,Before,',
+    ]);
+  });
+
+  it('exports the same date for equivalent timestamps with different offsets', () => {
+    expect(claimHistoryCsv([record({ claimedAt: '2027-01-01T01:00:00+02:00' })]))
+      .toBe(claimHistoryCsv([record({ claimedAt: '2026-12-31T23:00:00Z' })]));
+  });
+
   it('writes one row per claim under a header', () => {
     const csv = claimHistoryCsv([
       record({ link: 'https://store.epicgames.com/p/julai-03ca17' }),
