@@ -16,11 +16,15 @@ export function nextHourStart(now: Date): Date {
   return next;
 }
 
+// A repeating alarm fires a little early or late each time, so two in a row can be just under the
+// interval apart: read strictly, the second check would wait for the alarm after it.
+const ALARM_JITTER_MINUTES = 1;
+
 export function didEnoughTimePass(lastOpened: string, requiredMinutes: number): boolean {
   const lastDate = new Date(lastOpened);
   const now = new Date();
   const minutesElapsed = (now.getTime() - lastDate.getTime()) / (1000 * 60);
-  return minutesElapsed >= requiredMinutes;
+  return minutesElapsed >= requiredMinutes - ALARM_JITTER_MINUTES;
 }
 
 // Nothing is stored until the user flips the switch, so unset must read as active: otherwise a fresh
@@ -44,7 +48,8 @@ export function shouldCheckPrimeGamingToday(lastCheck: string | null, now: Date)
   return PRIME_GAMING_CHECK_DAYS_OF_WEEK.includes(now.getDay());
 }
 
-// The recurring check, and the one-off retry after a run that reached no store. Problem reports read them too.
+// The recurring check, and the one-off retry after a run that reached no store
+// or a check that came due during another run. Problem reports read them too.
 export const ALARM_NAME = "checkFreeGames";
 export const OFFLINE_RETRY_ALARM = "retryAfterOffline";
 

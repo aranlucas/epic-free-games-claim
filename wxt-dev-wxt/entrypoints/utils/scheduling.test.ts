@@ -35,6 +35,12 @@ describe('didEnoughTimePass', () => {
     const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
     expect(didEnoughTimePass(fiveMinAgo, 60)).toBe(false);
   });
+
+  // The hourly alarm that started the last run fired 400 ms late, this one is on time.
+  it('is true for an alarm that fires a little under one interval after the last run', () => {
+    const lastRun = new Date(Date.now() - (60 * 60 * 1000 - 400)).toISOString();
+    expect(didEnoughTimePass(lastRun, 60)).toBe(true);
+  });
 });
 
 describe('isActive', () => {
