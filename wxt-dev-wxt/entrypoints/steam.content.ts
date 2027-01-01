@@ -16,7 +16,7 @@ import {
     takeAgeCheckMark
 } from "@/entrypoints/utils/steamAgeCheck.ts";
 import type {HealthProblem} from "@/entrypoints/utils/health.ts";
-import {readRowTraits} from "@/entrypoints/utils/steamGames.ts";
+import {readRowTraits, withoutQuery} from "@/entrypoints/utils/steamGames.ts";
 import {readSteamCountry} from "@/entrypoints/utils/steamTraits.ts";
 import {
     waitForAllElements,
@@ -113,9 +113,9 @@ export default defineContentScript({
             let gamesArr: FreeGame[] = [];
             freeGames?.forEach((freeGame) => {
                 const newFreeGame = {
-                    link: freeGame.href ?? '',
+                    link: freeGame.href ? withoutQuery(freeGame.href) : '',
                     img: freeGame.getElementsByTagName('img')[0]?.src ?? '',
-                    title: freeGame.querySelector('span.title')?.innerHTML ?? '',
+                    title: freeGame.querySelector('span.title')?.textContent?.trim() ?? '',
                     platform: Platforms.Steam,
                     traits: readRowTraits(freeGame)
                 };

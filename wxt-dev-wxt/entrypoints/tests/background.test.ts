@@ -409,6 +409,39 @@ describe('first claim wait', () => {
   });
 });
 
+describe('a scheduled check that comes due during "Claim now"', () => {
+  beforeEach(() => {
+    fakeBrowser.reset();
+  });
+
+  it('starts no second run, and is tried again once that run can be over', async () => {
+    await setStorageItem('lastOpened', new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString());
+    await setStorageItem('claimFrequency', 'hourly');
+    const runner = Object.create(background);
+    let started = 0;
+    let finishRun = () => {};
+    const running = new Promise<void>((resolve) => { finishRun = resolve; });
+    runner.runFreeGamesChecks = async () => {
+      started++;
+      await running;
+    };
+
+    const claimNow = runner.handleMessage({ target: 'background', action: 'claim' });
+    await vi.waitFor(() => expect(started).toBe(1));
+    const scheduled = runner.checkIfActiveAndDue();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const startedMeanwhile = started;
+    finishRun();
+    await Promise.all([claimNow, scheduled]);
+
+    expect(startedMeanwhile).toBe(1);
+    expect(await fakeBrowser.alarms.get('retryAfterOffline')).toBeDefined();
+
+    await runner.checkIfActiveAndDue();
+    expect(started).toBe(2);
+  });
+});
+
 describe('ending the first claim wait', () => {
   beforeEach(() => {
     fakeBrowser.reset();

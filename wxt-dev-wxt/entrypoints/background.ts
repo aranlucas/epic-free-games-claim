@@ -218,7 +218,8 @@ const HOURLY_CHECK_MINUTES = 60;
 const SKIP_LOG_REPEAT_MS = 24 * 60 * 60_000;
 let isChecking = false;
 
-const FIRST_CLAIM_BUSY_RETRY_MINUTES = 5;
+// A scheduled check or first claim that comes due during another run is tried again this soon.
+const BUSY_RETRY_MINUTES = 5;
 // A first-claim alarm re-created after its time passed fires this soon.
 const FIRST_CLAIM_MIN_DELAY_MS = 60_000;
 
@@ -414,6 +415,12 @@ export const background = {
   },
 
   async getFreeGamesAndSetOpenedFlag(opened: string) {
+    // "Claim now" or "Try again" is still going: two runs would open two Epic checkouts at once.
+    // Nothing awaits between this and getFreeGamesList taking the flag.
+    if (this.isRunInProgress) {
+      await browser.alarms.create(OFFLINE_RETRY_ALARM, { delayInMinutes: BUSY_RETRY_MINUTES });
+      return;
+    }
     await this.getFreeGamesList();
     // Not stamped when no store could be reached: on the daily or
     // browser-start setting that would skip the rest of the day.
@@ -426,7 +433,7 @@ export const background = {
 
   async handleFirstClaimAlarm() {
     if (this.isRunInProgress || isChecking) {
-      await browser.alarms.create(FIRST_CLAIM_ALARM, { delayInMinutes: FIRST_CLAIM_BUSY_RETRY_MINUTES });
+      await browser.alarms.create(FIRST_CLAIM_ALARM, { delayInMinutes: BUSY_RETRY_MINUTES });
       return;
     }
     // Ends the wait without comparing times: the alarm firing is the signal.

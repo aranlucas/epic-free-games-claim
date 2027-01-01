@@ -21,7 +21,7 @@ export function hasSteamResultList(html: string): boolean {
 }
 
 // A result's link carries a position token (?snr=…), and the link keys a game's claim attempts.
-function withoutQuery(link: string): string {
+export function withoutQuery(link: string): string {
   const url = new URL(link);
   return `${url.origin}${url.pathname}`;
 }

@@ -53,10 +53,14 @@ function parseHtml(html: string): Document {
   return new domWindow.DOMParser().parseFromString(html, 'text/html') as unknown as Document;
 }
 
+function isRefusal(status: number | undefined): boolean {
+  return status === 403 || status === 429;
+}
+
 // A store refusing the canary's browser (bot protection on a data centre IP) says nothing
 // about whether the extension works for a user, so that's a skip, not a failure.
 function isBlockedPage(status: number | undefined, title: string): boolean {
-  return status === 403 || status === 429 || /just a moment|access denied|attention required/i.test(title);
+  return isRefusal(status) || /just a moment|access denied|attention required/i.test(title);
 }
 
 // Shown as a warning on the GitHub Actions run, so a check that keeps being
@@ -93,7 +97,7 @@ function fetchFromPage(page: Page) {
 
 // A store answering 403/429 to a plain request is refusing the CI machine, not saying it changed.
 function skipIfBlocked(response: Response, store: string, skip: () => void): void {
-  if (response.status !== 403 && response.status !== 429) return;
+  if (!isRefusal(response.status)) return;
   warnSkipped(`${store} refused the canary (${response.status}); its check was skipped`);
   skip();
 }
@@ -150,8 +154,9 @@ describe('Epic', () => {
 });
 
 // Epic's GraphQL and mobile store answer anything but a browser with 403 (Cloudflare);
-// from the store's own page they answer as they do the extension.
-async function onEpicStorePage(skip: () => void, check: (page: Page) => Promise<void>): Promise<void> {
+// from the store's own page they answer as they do the extension. Cloudflare can still refuse
+// such a request after letting the page itself through, which is a block like any other.
+async function onEpicStorePage(skip: () => void, check: (fetchImpl: typeof fetch) => Promise<void>): Promise<void> {
   const page = await browser.newPage();
   try {
     const response = await page.goto(EPIC_GAMES_URL, { waitUntil: 'domcontentloaded' });
@@ -159,7 +164,18 @@ async function onEpicStorePage(skip: () => void, check: (page: Page) => Promise<
       warnSkipped(`Epic blocked the canary's browser (${response?.status()}); its store check was skipped`);
       skip();
     }
-    await check(page);
+    let refused: Response | null = null;
+    const fetchImpl = fetchFromPage(page);
+    try {
+      await check(async (input, init) => {
+        const answer = await fetchImpl(input, init);
+        if (isRefusal(answer.status)) refused ??= answer;
+        return answer;
+      });
+    } catch (error) {
+      if (refused) skipIfBlocked(refused, 'Epic', skip);
+      throw error;
+    }
   } finally {
     await page.close();
   }
@@ -169,8 +185,8 @@ describe('Epic store search and mobile store', () => {
   // Passes with or without a -100% sale running; fails once Epic rejects
   // the query or answers without a game list.
   it('store search answers the free-sales query', async (ctx) => {
-    await onEpicStorePage(ctx.skip, async (page) => {
-      const games = await fetchEpicFreeSales(fetchFromPage(page));
+    await onEpicStorePage(ctx.skip, async (fetchImpl) => {
+      const games = await fetchEpicFreeSales(fetchImpl);
 
       for (const game of games) expect(epicProductKey(game.link), `product key of ${game.link}`).not.toBeNull();
     });
@@ -178,17 +194,17 @@ describe('Epic store search and mobile store', () => {
 
   // Without it a sale blocked in the user's country is claimed anyway and meets Epic's region gate (#153).
   it("store's front page names the visitor's country", async (ctx) => {
-    await onEpicStorePage(ctx.skip, async (page) => {
-      expect(await fetchEpicVisitorCountry(fetchFromPage(page)), 'x-egs-edge-ip-country').toMatch(/^[A-Z]{2}$/);
+    await onEpicStorePage(ctx.skip, async (fetchImpl) => {
+      expect(await fetchEpicVisitorCountry(fetchImpl), 'x-egs-edge-ip-country').toMatch(/^[A-Z]{2}$/);
     });
   });
 
   // Every week so far has had one, with a free-to-play game in it besides
   // the giveaway; a missing shelf means the page changed.
   it("mobile store's discover page has the free-games shelf the parser reads", async (ctx) => {
-    await onEpicStorePage(ctx.skip, async (page) => {
+    await onEpicStorePage(ctx.skip, async (fetchImpl) => {
       for (const platform of EPIC_MOBILE_PLATFORMS) {
-        const response = await fetchFromPage(page)(epicMobileDiscoverUrl(platform));
+        const response = await fetchImpl(epicMobileDiscoverUrl(platform));
         expect(response.status, `${platform} discover page status`).toBe(200);
         const data = (await response.json()) as { data?: { type?: string }[] };
         expect(data.data?.some((module) => module?.type === 'freeGame'), `${platform} free-games shelf`).toBe(true);
